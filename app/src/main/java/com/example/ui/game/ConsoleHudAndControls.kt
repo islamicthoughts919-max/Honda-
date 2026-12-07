@@ -28,6 +28,8 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.RotateLeft
+import androidx.compose.material.icons.automirrored.filled.RotateRight
 import androidx.compose.material.icons.automirrored.filled.VolumeOff
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.Campaign
@@ -38,8 +40,6 @@ import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.RotateLeft
-import androidx.compose.material.icons.filled.RotateRight
 import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.StopCircle
@@ -402,7 +402,7 @@ fun TouchControlsOverlay(
         ) {
             HoldArcadePad(
                 label = stringResource(R.string.control_wheelie),
-                icon = Icons.Default.RotateLeft,
+                icon = Icons.AutoMirrored.Filled.RotateLeft,
                 topColor = ControlWheelieAmber,
                 bottomColor = ControlWheelieAmberDark,
                 testTag = "control_wheelie_button",
@@ -410,7 +410,7 @@ fun TouchControlsOverlay(
             )
             HoldArcadePad(
                 label = stringResource(R.string.control_balance),
-                icon = Icons.Default.RotateRight,
+                icon = Icons.AutoMirrored.Filled.RotateRight,
                 topColor = ControlBalanceBlue,
                 bottomColor = ControlBalanceBlueDark,
                 testTag = "control_lean_button",

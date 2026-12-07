@@ -70,7 +70,8 @@ com.example
 ## Prerequisites
 
 - **Android Studio** Ladybug (2024.2+) or newer
-- **JDK 17** (recommended for Gradle / Android Gradle Plugin)
+- **JDK 21** (recommended for Gradle 9.3.1 / Android Gradle Plugin 9.x)
+- **Gradle 9.3.1** (or Android Studio's embedded Gradle runner)
 - **Android SDK 36** (`minSdk = 24`, `targetSdk = 36`)
 - No API keys, cloud accounts, or external backend setup are required — the simulator runs 100% offline out of the box.
 
@@ -84,14 +85,14 @@ com.example
    cd unicorn-ride-hyderabad
    ```
 
-2. **Run JVM Unit Tests** (tests physics, 5-speed shifting, wheelies, speed breakers, collectibles, and horn reactions):
+2. **Run JVM Unit Tests** (tests physics, 5-speed shifting, wheelies, speed breakers, collectibles, road generation, and horn reactions):
    ```bash
-   ./gradlew :app:testDebugUnitTest
+   gradle :app:testDebugUnitTest
    ```
 
 3. **Build & Install Debug APK** on a connected device or emulator:
    ```bash
-   ./gradlew :app:assembleDebug
+   gradle :app:assembleDebug
    # Output: app/build/outputs/apk/debug/app-debug.apk
    ```
 
@@ -118,13 +119,13 @@ export KEY_PASSWORD="your-key-password"
 
 ### 3. Build a Signed Android App Bundle (`.aab`) for Google Play
 ```bash
-./gradlew :app:bundleRelease
+gradle :app:bundleRelease
 # Output: app/build/outputs/bundle/release/app-release.aab
 ```
 
 Or build a signed APK for direct distribution:
 ```bash
-./gradlew :app:assembleRelease
+gradle :app:assembleRelease
 # Output: app/build/outputs/apk/release/app-release.apk
 ```
 
