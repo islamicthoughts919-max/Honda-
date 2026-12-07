@@ -10,6 +10,7 @@ import com.example.domain.model.ControlInput
 import com.example.domain.model.GameEvent
 import com.example.domain.model.SimulationSnapshot
 import com.example.domain.model.TimeOfDay
+import com.example.domain.model.TurnIndicator
 import com.example.domain.model.UserPreferences
 import com.example.domain.repository.SimulatorPreferencesRepository
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -24,6 +25,8 @@ data class GameUiState(
     val isPaused: Boolean = false,
     val isRideFinished: Boolean = false,
     val headlightOn: Boolean = false,
+    val turnIndicator: TurnIndicator = TurnIndicator.OFF,
+    val blinkerOnPhase: Boolean = false,
     val throttleActive: Boolean = false,
     val brakeActive: Boolean = false,
     val hornActive: Boolean = false
@@ -43,6 +46,7 @@ class GameViewModel(
     private var currentInput = ControlInput()
 
     private var initializedEnvironmentId: String? = null
+    private var blinkerAccumSec: Float = 0f
 
     init {
         viewModelScope.launch {
@@ -105,12 +109,15 @@ class GameViewModel(
         val fresh = physicsEngine.createInitialSnapshot(prefs.environment)
         val defaultLight = prefs.timeOfDay == TimeOfDay.FESTIVE_EVENING
         currentInput = ControlInput(headlightOn = defaultLight)
+        blinkerAccumSec = 0f
         _uiState.update {
             it.copy(
                 snapshot = fresh.copy(bike = fresh.bike.copy(headlightOn = defaultLight)),
                 isPaused = false,
                 isRideFinished = false,
                 headlightOn = defaultLight,
+                turnIndicator = TurnIndicator.OFF,
+                blinkerOnPhase = false,
                 throttleActive = false,
                 brakeActive = false,
                 hornActive = false
@@ -136,6 +143,17 @@ class GameViewModel(
         val next = !_uiState.value.headlightOn
         currentInput = currentInput.copy(headlightOn = next)
         _uiState.update { it.copy(headlightOn = next) }
+    }
+
+    fun onToggleTurnIndicator(target: TurnIndicator) {
+        val next = if (_uiState.value.turnIndicator == target) TurnIndicator.OFF else target
+        currentInput = currentInput.copy(turnIndicator = next)
+        blinkerAccumSec = 0f
+        val litNow = next != TurnIndicator.OFF
+        if (litNow) {
+            audioEngine.playIndicatorTick()
+        }
+        _uiState.update { it.copy(turnIndicator = next, blinkerOnPhase = litNow) }
     }
 
     fun setThrottle(active: Boolean) {
@@ -164,6 +182,19 @@ class GameViewModel(
     fun stepFrame(dtSec: Float) {
         val state = _uiState.value
         if (state.isPaused || state.isRideFinished) return
+
+        // Authentic 0.42s turn-indicator blink relay cycle with soft tick
+        var blinkerPhase = state.blinkerOnPhase
+        if (state.turnIndicator != TurnIndicator.OFF) {
+            blinkerAccumSec += dtSec
+            if (blinkerAccumSec >= 0.42f) {
+                blinkerAccumSec -= 0.42f
+                blinkerPhase = !blinkerPhase
+                audioEngine.playIndicatorTick()
+            }
+        } else {
+            blinkerPhase = false
+        }
 
         val (nextSnapshot, events) = physicsEngine.step(
             snapshot = state.snapshot,
@@ -196,7 +227,7 @@ class GameViewModel(
             }
         }
 
-        _uiState.update { it.copy(snapshot = nextSnapshot) }
+        _uiState.update { it.copy(snapshot = nextSnapshot, blinkerOnPhase = blinkerPhase) }
     }
 
     private fun clearTouchControls() {

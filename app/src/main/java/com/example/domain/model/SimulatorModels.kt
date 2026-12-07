@@ -146,6 +146,12 @@ data class UserPreferences(
     val bestStars: Int = 0
 )
 
+enum class TurnIndicator {
+    OFF,
+    LEFT,
+    RIGHT
+}
+
 data class ControlInput(
     val throttle: Boolean = false,
     val brake: Boolean = false,
@@ -154,7 +160,8 @@ data class ControlInput(
     val steerLeft: Boolean = false,
     val steerRight: Boolean = false,
     val hornPressed: Boolean = false,
-    val headlightOn: Boolean = false
+    val headlightOn: Boolean = false,
+    val turnIndicator: TurnIndicator = TurnIndicator.OFF
 )
 
 enum class RoadObstacleType {
@@ -228,6 +235,7 @@ data class BikeState(
     val chaiBoostTimer: Float = 0f,
     val brakeLightOn: Boolean = false,
     val headlightOn: Boolean = false,
+    val turnIndicator: TurnIndicator = TurnIndicator.OFF,
     val hornWaveTimer: Float = 0f,
     val exhaustPuff: Float = 0f
 ) {

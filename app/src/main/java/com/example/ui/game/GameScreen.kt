@@ -80,7 +80,7 @@ fun GameScreen(
             )
         }
 
-        // 2. Full-scale Rider POV Honda Unicorn 160 Cockpit + Analog Speedometer & Digital Console
+        // 2. Full-scale Rider POV Honda Unicorn 160 Dome, Hands, Blinkers & All-Analog Console
         UnicornCockpitOverlay(
             bike = snapshot.bike,
             stats = snapshot.stats,
@@ -88,6 +88,7 @@ fun GameScreen(
             throttleActive = uiState.throttleActive,
             brakeActive = uiState.brakeActive,
             hornActive = uiState.hornActive,
+            blinkerOnPhase = uiState.blinkerOnPhase,
             elapsedSec = snapshot.elapsedSec,
             modifier = Modifier.align(Alignment.BottomCenter)
         )
@@ -114,13 +115,19 @@ fun GameScreen(
                 .padding(top = 64.dp)
         )
 
-        // 5. Bottom Multi-Touch Kid-Friendly Console Pedals (Left, Right, Horn, Brake, Gas)
+        // 5. Bottom Multi-Touch Controls (Indicators, Beam, Left, Right, Horn, Brake, Gas)
         if (!uiState.isPaused && !uiState.isRideFinished) {
             TouchControlsOverlay(
+                turnIndicator = uiState.turnIndicator,
+                blinkerOnPhase = uiState.blinkerOnPhase,
+                headlightOn = uiState.headlightOn,
                 onThrottleChanged = viewModel::setThrottle,
                 onBrakeChanged = viewModel::setBrake,
                 onSteerLeftChanged = viewModel::setSteerLeft,
                 onSteerRightChanged = viewModel::setSteerRight,
+                onToggleLeftIndicator = { viewModel.onToggleTurnIndicator(com.example.domain.model.TurnIndicator.LEFT) },
+                onToggleRightIndicator = { viewModel.onToggleTurnIndicator(com.example.domain.model.TurnIndicator.RIGHT) },
+                onToggleHeadlight = viewModel::onToggleHeadlight,
                 onHornPress = viewModel::setHorn,
                 modifier = Modifier.align(Alignment.BottomCenter)
             )

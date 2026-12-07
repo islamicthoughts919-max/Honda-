@@ -274,84 +274,173 @@ fun LandmarkBanner(
 }
 
 /**
- * Kid-friendly multi-touch Driving POV console controls:
- * Left: LEFT & RIGHT lane steering/balance pads
- * Center: HORN ("PEEP-PEEP!")
- * Right: BRAKE & GAS throttle pads
+ * Kid-friendly multi-touch Driving POV console controls docked neatly below the handlebars:
+ * - Left: LEFT & RIGHT steering pads + Left/Right Turn Indicator toggles
+ * - Center: HORN ("PEEP!") & HEADLIGHT toggle
+ * - Right: BRAKE & GAS throttle pads
  */
 @Composable
 fun TouchControlsOverlay(
+    turnIndicator: com.example.domain.model.TurnIndicator,
+    blinkerOnPhase: Boolean,
+    headlightOn: Boolean,
     onThrottleChanged: (Boolean) -> Unit,
     onBrakeChanged: (Boolean) -> Unit,
     onSteerLeftChanged: (Boolean) -> Unit,
     onSteerRightChanged: (Boolean) -> Unit,
+    onToggleLeftIndicator: () -> Unit,
+    onToggleRightIndicator: () -> Unit,
+    onToggleHeadlight: () -> Unit,
     onHornPress: (Boolean) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    Row(
+    Column(
         modifier = modifier
             .fillMaxWidth()
             .navigationBarsPadding()
-            .padding(horizontal = 12.dp, vertical = 12.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.Bottom
+            .padding(horizontal = 10.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        // Left Cluster: Steer Left & Right
+        // Compact Switchgear Row: Left Blinker, Right Blinker, Headlight Beam & Horn
         Row(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.Bottom
         ) {
-            HoldArcadePad(
-                label = stringResource(R.string.control_left),
-                icon = Icons.AutoMirrored.Filled.ArrowBack,
-                topColor = ControlBalanceBlue,
-                bottomColor = ControlBalanceBlueDark,
-                testTag = "control_left_button",
-                onPressedChange = onSteerLeftChanged
-            )
-            HoldArcadePad(
-                label = stringResource(R.string.control_right),
-                icon = Icons.AutoMirrored.Filled.ArrowForward,
-                topColor = ControlWheelieAmber,
-                bottomColor = ControlWheelieAmberDark,
-                testTag = "control_right_button",
-                onPressedChange = onSteerRightChanged
-            )
+            // Left Cluster: Steer Left & Right + Indicator Switch Pills above
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(5.dp)
+            ) {
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    val leftActive = turnIndicator == com.example.domain.model.TurnIndicator.LEFT
+                    SwitchPillButton(
+                        label = "◄ IND",
+                        isActive = leftActive,
+                        isFlashing = leftActive && blinkerOnPhase,
+                        activeColor = Color(0xFFFFB300),
+                        testTag = "control_left_indicator_button",
+                        onClick = onToggleLeftIndicator
+                    )
+                    val rightActive = turnIndicator == com.example.domain.model.TurnIndicator.RIGHT
+                    SwitchPillButton(
+                        label = "IND ►",
+                        isActive = rightActive,
+                        isFlashing = rightActive && blinkerOnPhase,
+                        activeColor = Color(0xFFFFB300),
+                        testTag = "control_right_indicator_button",
+                        onClick = onToggleRightIndicator
+                    )
+                }
+
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    HoldArcadePad(
+                        label = stringResource(R.string.control_left),
+                        icon = Icons.AutoMirrored.Filled.ArrowBack,
+                        topColor = ControlBalanceBlue,
+                        bottomColor = ControlBalanceBlueDark,
+                        testTag = "control_left_button",
+                        onPressedChange = onSteerLeftChanged
+                    )
+                    HoldArcadePad(
+                        label = stringResource(R.string.control_right),
+                        icon = Icons.AutoMirrored.Filled.ArrowForward,
+                        topColor = ControlWheelieAmber,
+                        bottomColor = ControlWheelieAmberDark,
+                        testTag = "control_right_button",
+                        onPressedChange = onSteerRightChanged
+                    )
+                }
+            }
+
+            // Center: Headlight Toggle + Classic Indian Peep-Peep Horn
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(5.dp)
+            ) {
+                SwitchPillButton(
+                    label = if (headlightOn) "BEAM ON" else "BEAM",
+                    isActive = headlightOn,
+                    isFlashing = false,
+                    activeColor = ControlHeadlightCyan,
+                    testTag = "control_beam_button",
+                    onClick = onToggleHeadlight
+                )
+                HoldArcadePad(
+                    label = stringResource(R.string.action_horn),
+                    icon = Icons.Default.Campaign,
+                    topColor = ControlHornYellow,
+                    bottomColor = Color(0xFFD99A00),
+                    contentColor = Color(0xFF1F1600),
+                    compact = true,
+                    testTag = "control_horn_button",
+                    onPressedChange = onHornPress
+                )
+            }
+
+            // Right Cluster: Brake & Gas
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.Bottom
+            ) {
+                HoldArcadePad(
+                    label = stringResource(R.string.control_brake),
+                    icon = Icons.Default.StopCircle,
+                    topColor = ControlBrakeRed,
+                    bottomColor = ControlBrakeRedDark,
+                    testTag = "control_brake_button",
+                    onPressedChange = onBrakeChanged
+                )
+                HoldArcadePad(
+                    label = stringResource(R.string.control_gas),
+                    icon = Icons.Default.Speed,
+                    topColor = ControlGasGreen,
+                    bottomColor = ControlGasGreenDark,
+                    wide = true,
+                    testTag = "control_gas_button",
+                    onPressedChange = onThrottleChanged
+                )
+            }
         }
+    }
+}
 
-        // Center: Classic Indian Peep-Peep Horn
-        HoldArcadePad(
-            label = stringResource(R.string.action_horn),
-            icon = Icons.Default.Campaign,
-            topColor = ControlHornYellow,
-            bottomColor = Color(0xFFD99A00),
-            contentColor = Color(0xFF1F1600),
-            compact = true,
-            testTag = "control_horn_button",
-            onPressedChange = onHornPress
-        )
-
-        // Right Cluster: Brake & Gas
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.Bottom
+@Composable
+private fun SwitchPillButton(
+    label: String,
+    isActive: Boolean,
+    isFlashing: Boolean,
+    activeColor: Color,
+    testTag: String,
+    onClick: () -> Unit
+) {
+    Surface(
+        onClick = onClick,
+        color = when {
+            isFlashing -> activeColor
+            isActive -> activeColor.copy(alpha = 0.45f)
+            else -> DeccanNightSurface.copy(alpha = 0.88f)
+        },
+        shape = RoundedCornerShape(14.dp),
+        border = BorderStroke(
+            width = 1.5.dp,
+            color = if (isActive) activeColor else Color(0xFF4B5AA8)
+        ),
+        modifier = Modifier
+            .height(40.dp)
+            .testTag(testTag)
+    ) {
+        Box(
+            modifier = Modifier.padding(horizontal = 10.dp),
+            contentAlignment = Alignment.Center
         ) {
-            HoldArcadePad(
-                label = stringResource(R.string.control_brake),
-                icon = Icons.Default.StopCircle,
-                topColor = ControlBrakeRed,
-                bottomColor = ControlBrakeRedDark,
-                testTag = "control_brake_button",
-                onPressedChange = onBrakeChanged
-            )
-            HoldArcadePad(
-                label = stringResource(R.string.control_gas),
-                icon = Icons.Default.Speed,
-                topColor = ControlGasGreen,
-                bottomColor = ControlGasGreenDark,
-                wide = true,
-                testTag = "control_gas_button",
-                onPressedChange = onThrottleChanged
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelLarge.copy(
+                    fontSize = 10.sp,
+                    color = if (isFlashing) Color(0xFF141100) else Color.White
+                )
             )
         }
     }

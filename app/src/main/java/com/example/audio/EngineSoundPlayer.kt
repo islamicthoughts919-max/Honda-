@@ -11,5 +11,6 @@ interface EngineSoundPlayer {
     fun playSpeedBreakerThud()
     fun playGearShiftTick()
     fun playWheelieFanfare()
+    fun playIndicatorTick()
     fun release()
 }

@@ -40,6 +40,7 @@ class UnicornAudioEngine : EngineSoundPlayer {
     @Volatile private var thudSamplesLeft: Int = 0
     @Volatile private var shiftDipSamplesLeft: Int = 0
     @Volatile private var wheelieSamplesLeft: Int = 0
+    @Volatile private var indicatorTickSamplesLeft: Int = 0
 
     private var workerThread: Thread? = null
     private var audioTrack: AudioTrack? = null
@@ -106,6 +107,11 @@ class UnicornAudioEngine : EngineSoundPlayer {
     override fun playWheelieFanfare() {
         if (!isEnabled.get()) return
         wheelieSamplesLeft = (SAMPLE_RATE * 0.34f).toInt()
+    }
+
+    override fun playIndicatorTick() {
+        if (!isEnabled.get()) return
+        indicatorTickSamplesLeft = (SAMPLE_RATE * 0.025f).toInt()
     }
 
     override fun release() {
@@ -271,6 +277,16 @@ class UnicornAudioEngine : EngineSoundPlayer {
                     val freq = 85.0 - progress * 42.0
                     sfxPhase += TWO_PI * freq / SAMPLE_RATE
                     mix += sin(sfxPhase) * 0.36 * (1.0 - progress)
+                }
+
+                // Crisp mechanical turn-indicator relay tick
+                val indLeft = indicatorTickSamplesLeft
+                if (indLeft > 0) {
+                    indicatorTickSamplesLeft = indLeft - 1
+                    val total = (SAMPLE_RATE * 0.025f).toInt()
+                    val progress = 1.0 - (indLeft.toDouble() / total)
+                    sfxPhase += TWO_PI * 1650.0 / SAMPLE_RATE
+                    mix += sin(sfxPhase) * 0.14 * (1.0 - progress)
                 }
 
                 val clamped = (mix * 32767.0).toInt().coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt())

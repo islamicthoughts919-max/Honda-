@@ -445,6 +445,7 @@ class BikePhysicsEngine(
             chaiBoostTimer = chaiBoostTimer,
             brakeLightOn = input.brake,
             headlightOn = input.headlightOn,
+            turnIndicator = input.turnIndicator,
             hornWaveTimer = hornTimer,
             exhaustPuff = exhaustPuff
         )
