@@ -20,12 +20,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.example.domain.model.TimeOfDay
-import com.example.ui.game.renderer.HyderabadEnvironmentRenderer.drawIndianRoadSurface
-import com.example.ui.game.renderer.HyderabadEnvironmentRenderer.drawSkyAndBackdrop
-import com.example.ui.game.renderer.HyderabadTrafficRenderer.drawCollectibles
-import com.example.ui.game.renderer.HyderabadTrafficRenderer.drawHyderabadTraffic
-import com.example.ui.game.renderer.UnicornBikeRenderer.drawUnicornBike
+import com.example.ui.game.renderer.HyderabadPovRenderer.drawDrivingPovWorld
 
 @Composable
 fun GameScreen(
@@ -35,7 +30,6 @@ fun GameScreen(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val lifecycleOwner = LocalLifecycleOwner.current
 
-    // Pause cleanly on system Back gesture
     BackHandler {
         if (uiState.isRideFinished) {
             onExitToHome()
@@ -44,7 +38,6 @@ fun GameScreen(
         }
     }
 
-    // Lifecycle-aware procedural engine sound start/stop
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
             when (event) {
@@ -60,7 +53,7 @@ fun GameScreen(
         }
     }
 
-    // Smooth 60 FPS Compose frame loop
+    // Smooth 60 FPS Compose game loop
     LaunchedEffect(uiState.isPaused, uiState.isRideFinished) {
         if (!uiState.isPaused && !uiState.isRideFinished) {
             var lastNanos = withFrameNanos { it }
@@ -77,73 +70,29 @@ fun GameScreen(
     val prefs = uiState.preferences
 
     Box(modifier = Modifier.fillMaxSize()) {
-        // Full-bleed 2.5D Console Canvas
+        // 1. Full-bleed First-Person Driving POV 3D Perspective Hyderabad Road & Landmarks
         Canvas(modifier = Modifier.fillMaxSize()) {
-            val isPortrait = size.height > size.width
-            val pixelsPerMeter = if (isPortrait) size.width / 17f else size.width / 26f
-            val bikeScreenX = size.width * if (isPortrait) 0.30f else 0.27f
-            val baseRoadScreenY = size.height * if (isPortrait) 0.68f else 0.72f
-            val bikeScale = (pixelsPerMeter / 36f).coerceIn(0.68f, 1.32f)
-
-            // 1. Multi-layer Sky, Landmarks & Hyderabad Skyline
-            drawSkyAndBackdrop(
+            drawDrivingPovWorld(
+                snapshot = snapshot,
                 environment = prefs.environment,
                 timeOfDay = prefs.timeOfDay,
-                cameraWorldX = snapshot.bike.worldX,
-                metroTrainOffset = snapshot.metroTrainOffset,
-                elapsedSec = snapshot.elapsedSec
-            )
-
-            // 2. Rolling Indian Road, Speed Breakers & Rumble Strips
-            drawIndianRoadSurface(
-                cameraWorldX = snapshot.bike.worldX,
-                pixelsPerMeter = pixelsPerMeter,
-                bikeScreenX = bikeScreenX,
-                baseRoadScreenY = baseRoadScreenY,
-                environment = prefs.environment,
-                roadGenerator = viewModel.roadGenerator,
-                obstacles = snapshot.obstacles
-            )
-
-            // 3. Background Hyderabad Traffic (Auto-Rickshaws, TSRTC Buses, Cows, Chai Stalls)
-            drawHyderabadTraffic(
-                traffic = snapshot.traffic,
-                cameraWorldX = snapshot.bike.worldX,
-                pixelsPerMeter = pixelsPerMeter,
-                bikeScreenX = bikeScreenX,
-                baseRoadScreenY = baseRoadScreenY,
-                environment = prefs.environment,
-                roadGenerator = viewModel.roadGenerator,
-                elapsedSec = snapshot.elapsedSec
-            )
-
-            // 4. Golden Stars, Irani Chai Boosts & Trophies
-            drawCollectibles(
-                collectibles = snapshot.collectibles,
-                cameraWorldX = snapshot.bike.worldX,
-                pixelsPerMeter = pixelsPerMeter,
-                bikeScreenX = bikeScreenX,
-                baseRoadScreenY = baseRoadScreenY,
-                environment = prefs.environment,
-                roadGenerator = viewModel.roadGenerator,
-                elapsedSec = snapshot.elapsedSec
-            )
-
-            // 5. Player Honda Unicorn 160 & Kid Rider
-            val bikeGroundY = baseRoadScreenY - snapshot.bike.altitudeY * pixelsPerMeter + 26f
-            drawUnicornBike(
-                anchorX = bikeScreenX,
-                groundY = bikeGroundY,
-                scale = bikeScale,
-                bike = snapshot.bike,
-                bikeColor = prefs.bikeColor,
-                helmetStyle = prefs.helmetStyle,
-                isEvening = prefs.timeOfDay == TimeOfDay.FESTIVE_EVENING,
-                elapsedSec = snapshot.elapsedSec
+                roadGenerator = viewModel.roadGenerator
             )
         }
 
-        // Top Honda Unicorn 3-Pod Instrument HUD
+        // 2. Full-scale Rider POV Honda Unicorn 160 Cockpit + Analog Speedometer & Digital Console
+        UnicornCockpitOverlay(
+            bike = snapshot.bike,
+            stats = snapshot.stats,
+            bikeColor = prefs.bikeColor,
+            throttleActive = uiState.throttleActive,
+            brakeActive = uiState.brakeActive,
+            hornActive = uiState.hornActive,
+            elapsedSec = snapshot.elapsedSec,
+            modifier = Modifier.align(Alignment.BottomCenter)
+        )
+
+        // 3. Compact Top HUD Bar (Route, Stars, Headlight, Sound, Pause)
         ConsoleHudBar(
             bike = snapshot.bike,
             stats = snapshot.stats,
@@ -156,28 +105,28 @@ fun GameScreen(
             modifier = Modifier.align(Alignment.TopCenter)
         )
 
-        // Cheerful Landmark / Stunt Callout Banner
+        // 4. Cheerful Landmark / Refuel / Stunt Callout Banner
         LandmarkBanner(
             text = snapshot.activeBanner,
             modifier = Modifier
                 .align(Alignment.TopCenter)
                 .statusBarsPadding()
-                .padding(top = 86.dp)
+                .padding(top = 64.dp)
         )
 
-        // Bottom Multi-Touch Kid-Friendly Console Pedals
+        // 5. Bottom Multi-Touch Kid-Friendly Console Pedals (Left, Right, Horn, Brake, Gas)
         if (!uiState.isPaused && !uiState.isRideFinished) {
             TouchControlsOverlay(
                 onThrottleChanged = viewModel::setThrottle,
                 onBrakeChanged = viewModel::setBrake,
-                onLeanBackChanged = viewModel::setLeanBack,
-                onLeanForwardChanged = viewModel::setLeanForward,
+                onSteerLeftChanged = viewModel::setSteerLeft,
+                onSteerRightChanged = viewModel::setSteerRight,
                 onHornPress = viewModel::setHorn,
                 modifier = Modifier.align(Alignment.BottomCenter)
             )
         }
 
-        // Pause / Ride Complete Scorecard Overlay
+        // 6. Pause / Ride Complete Scorecard Overlay
         if (uiState.isPaused || uiState.isRideFinished) {
             Box(
                 modifier = Modifier

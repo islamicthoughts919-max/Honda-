@@ -16,6 +16,8 @@
     <string name="action_back">Back</string>
     <string name="control_gas">GAS</string>
     <string name="control_brake">BRAKE</string>
+    <string name="control_left">LEFT</string>
+    <string name="control_right">RIGHT</string>
     <string name="control_wheelie">WHEELIE</string>
     <string name="control_balance">LEAN</string>
     <string name="hud_kmh">KM/H</string>

@@ -80,6 +80,12 @@ object HyderabadTrafficRenderer {
                 CollectibleType.GOLD_STAR -> drawGoldStar(Offset(sx, cy), radius = 19f)
                 CollectibleType.IRANI_CHAI -> drawIraniChaiCup(Offset(sx, cy), elapsedSec)
                 CollectibleType.HYD_TROPHY -> drawHyderabadTrophy(Offset(sx, cy))
+                CollectibleType.FUEL_CAN -> drawRoundRect(
+                    color = Color(0xFFE53935),
+                    topLeft = Offset(sx - 11f, cy - 13f),
+                    size = Size(22f, 26f),
+                    cornerRadius = CornerRadius(5f, 5f)
+                )
             }
         }
     }

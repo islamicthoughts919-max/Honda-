@@ -23,7 +23,10 @@ data class GameUiState(
     val preferences: UserPreferences = UserPreferences(),
     val isPaused: Boolean = false,
     val isRideFinished: Boolean = false,
-    val headlightOn: Boolean = false
+    val headlightOn: Boolean = false,
+    val throttleActive: Boolean = false,
+    val brakeActive: Boolean = false,
+    val hornActive: Boolean = false
 )
 
 class GameViewModel(
@@ -107,7 +110,10 @@ class GameViewModel(
                 snapshot = fresh.copy(bike = fresh.bike.copy(headlightOn = defaultLight)),
                 isPaused = false,
                 isRideFinished = false,
-                headlightOn = defaultLight
+                headlightOn = defaultLight,
+                throttleActive = false,
+                brakeActive = false,
+                hornActive = false
             )
         }
         if (prefs.soundEnabled) {
@@ -134,22 +140,25 @@ class GameViewModel(
 
     fun setThrottle(active: Boolean) {
         currentInput = currentInput.copy(throttle = active)
+        _uiState.update { it.copy(throttleActive = active) }
     }
 
     fun setBrake(active: Boolean) {
         currentInput = currentInput.copy(brake = active)
+        _uiState.update { it.copy(brakeActive = active) }
     }
 
-    fun setLeanBack(active: Boolean) {
-        currentInput = currentInput.copy(leanBack = active)
+    fun setSteerLeft(active: Boolean) {
+        currentInput = currentInput.copy(steerLeft = active)
     }
 
-    fun setLeanForward(active: Boolean) {
-        currentInput = currentInput.copy(leanForward = active)
+    fun setSteerRight(active: Boolean) {
+        currentInput = currentInput.copy(steerRight = active)
     }
 
     fun setHorn(active: Boolean) {
         currentInput = currentInput.copy(hornPressed = active)
+        _uiState.update { it.copy(hornActive = active) }
     }
 
     fun stepFrame(dtSec: Float) {
@@ -176,7 +185,9 @@ class GameViewModel(
                 GameEvent.SpeedBreakerHit -> audioEngine.playSpeedBreakerThud()
                 is GameEvent.CollectiblePicked -> when (event.type) {
                     CollectibleType.GOLD_STAR -> audioEngine.playStarChime()
-                    CollectibleType.IRANI_CHAI, CollectibleType.HYD_TROPHY -> audioEngine.playChaiPowerup()
+                    CollectibleType.IRANI_CHAI,
+                    CollectibleType.HYD_TROPHY,
+                    CollectibleType.FUEL_CAN -> audioEngine.playChaiPowerup()
                 }
                 is GameEvent.WheelieAwarded -> audioEngine.playWheelieFanfare()
                 GameEvent.HornHonked -> audioEngine.playHorn()
@@ -194,8 +205,13 @@ class GameViewModel(
             brake = false,
             leanBack = false,
             leanForward = false,
+            steerLeft = false,
+            steerRight = false,
             hornPressed = false
         )
+        _uiState.update {
+            it.copy(throttleActive = false, brakeActive = false, hornActive = false)
+        }
     }
 
     override fun onCleared() {

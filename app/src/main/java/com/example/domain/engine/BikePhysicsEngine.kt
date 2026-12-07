@@ -13,9 +13,9 @@ import kotlin.math.max
 import kotlin.math.min
 
 /**
- * Pure Kotlin 2.5D motorcycle physics engine tuned after the smooth 162.7cc Honda Unicorn 160.
- * Features a 5-speed automatic-assisted gearbox, kid-friendly balance & wheelie dynamics,
- * Indian speed-breaker suspension response, and frustration-free wobble recovery.
+ * Pure Kotlin motorcycle physics engine tuned after the smooth 162.7cc Honda Unicorn 160.
+ * Simulates a 5-speed gearbox + Neutral, realistic fuel consumption & petrol refills,
+ * engine temperature dynamics, Driving POV lane steering & banking, wheelies, and Indian speed breakers.
  */
 class BikePhysicsEngine(
     private val roadGenerator: HyderabadRoadGenerator = HyderabadRoadGenerator()
@@ -41,7 +41,9 @@ class BikePhysicsEngine(
                 worldX = 0f,
                 altitudeY = roadGenerator.elevationAt(0f, environment),
                 rpm = IDLE_RPM,
-                gear = 0
+                gear = 0,
+                fuelLevel = 0.92f,
+                engineTempC = 64f
             ),
             obstacles = initialChunk.obstacles,
             collectibles = initialChunk.collectibles,
@@ -73,15 +75,16 @@ class BikePhysicsEngine(
 
         // 1. Longitudinal acceleration, Honda Unicorn linear torque, and braking
         val slopeDeg = roadGenerator.slopeDegreesAt(bike.worldX, environment)
-        val slopeAccel = -slopeDeg * 0.14f // gentle uphill resistance / downhill assist
+        val slopeAccel = -slopeDeg * 0.14f
 
         var speed = bike.speedMps
         if (bike.wobbleRecoveryTimer <= 0f) {
             val throttleAccel = if (input.throttle) {
                 val baseTorque = if (boostActive) 12.8f else 9.6f
-                // Unicorn signature strong low-mid torque tapering near top speed
                 val speedRatio = (speed / maxSpeedMps).coerceIn(0f, 1f)
-                baseTorque * (1.05f - 0.58f * speedRatio)
+                // Gentle overheating throttle softener if engine gets very hot
+                val heatFactor = if (bike.engineTempC > 108f) 0.88f else 1.0f
+                baseTorque * heatFactor * (1.05f - 0.58f * speedRatio)
             } else {
                 0f
             }
@@ -99,11 +102,10 @@ class BikePhysicsEngine(
             speed = (speed + netAccel * dt).coerceIn(0f, maxSpeedMps)
             if (!input.throttle && speed < 0.18f) speed = 0f
         } else {
-            // Gently slow during kid-safe wobble recovery
             speed = (speed - 8f * dt).coerceAtLeast(2.5f)
         }
 
-        // 2. 5-Speed Gearbox & Realistic RPM curve
+        // 2. 5-Speed Gearbox + Neutral (0) & Realistic RPM curve
         val speedKmh = speed * 3.6f
         val newGear = computeGear(speedKmh, input.throttle)
         if (newGear != bike.gear && newGear > 0 && bike.gear > 0) {
@@ -112,11 +114,41 @@ class BikePhysicsEngine(
         val targetRpm = computeTargetRpm(speedKmh, newGear, input.throttle, boostActive)
         val rpmSmooth = bike.rpm + (targetRpm - bike.rpm) * (dt * 9.5f).coerceAtMost(1f)
 
-        // 3. Advance forward position & wheel spin
+        // 3. Fuel Gauge & Engine Heat Simulation
+        val rpmRatio = ((rpmSmooth - IDLE_RPM) / (MAX_RPM - IDLE_RPM)).coerceIn(0f, 1f)
+        val burnRatePerSec = when {
+            input.throttle -> 0.0042f + rpmRatio * 0.0058f
+            speedKmh > 1f -> 0.0008f
+            else -> 0.00025f
+        }
+        // Kid-friendly reserve floor (12%) so young riders can always reach the next Fuel Can pickup
+        val reserveFloor = if (rideMode == RideMode.EASY_CRUISER) 0.12f else 0.06f
+        var fuelLevel = (bike.fuelLevel - burnRatePerSec * dt).coerceIn(reserveFloor, 1.0f)
+
+        // Air-cooled 162.7cc engine thermal model: warms under high RPM, cools with airflow & coasting
+        val heatInputPerSec = if (input.throttle) {
+            1.4f + rpmRatio * 5.8f + (if (boostActive) 1.5f else 0f)
+        } else {
+            0.25f
+        }
+        val airflowCooling = 0.85f + (speedKmh / 100f) * 2.4f
+        val equilibriumTemp = (76f + (heatInputPerSec - airflowCooling * 0.45f) * 6.5f).coerceIn(60f, 114f)
+        var engineTempC = bike.engineTempC + (equilibriumTemp - bike.engineTempC) * (dt * 0.55f).coerceAtMost(1f)
+        engineTempC = engineTempC.coerceIn(55f, 116f)
+
+        // 4. Driving POV Lane Steering & Banking Lean
+        val steerInput = (if (input.steerRight) 1f else 0f) - (if (input.steerLeft) 1f else 0f)
+        val curveDrift = roadGenerator.curveAt(bike.worldX, environment) * (speedKmh / 120f) * 0.14f
+        val steerRate = if (speedKmh > 4f) 1.55f else 0.45f
+        val newLanePos = (bike.lanePosition + (steerInput * steerRate - curveDrift) * dt).coerceIn(-0.92f, 0.92f)
+        val targetLean = steerInput * (14f + (speedKmh / 110f) * 10f)
+        val newLeanDeg = bike.leanAngleDeg + (targetLean - bike.leanAngleDeg) * (dt * 8.5f).coerceAtMost(1f)
+
+        // 5. Advance forward position & wheel spin
         val newWorldX = bike.worldX + speed * dt
         val newWheelRot = bike.wheelRotationRad + (speed * dt) / WHEEL_RADIUS_METERS
 
-        // 4. Vertical motion, terrain following, and suspension
+        // 6. Vertical motion, terrain following, and suspension
         val groundY = roadGenerator.elevationAt(newWorldX, environment)
         var altitudeY = bike.altitudeY
         var verticalVel = bike.verticalVelocity
@@ -127,7 +159,6 @@ class BikePhysicsEngine(
         if (isGrounded) {
             val prevGroundY = roadGenerator.elevationAt(bike.worldX, environment)
             val groundVelY = (groundY - prevGroundY) / dt
-            // Launch into kid-safe mini air-time over steep Deccan crests at high speed
             val nextSlope = roadGenerator.slopeDegreesAt(newWorldX + 1.5f, environment)
             if (speedKmh > 64f && slopeDeg > 4.5f && nextSlope < slopeDeg - 4.2f) {
                 isGrounded = false
@@ -151,7 +182,7 @@ class BikePhysicsEngine(
             }
         }
 
-        // 5. Pitch / Wheelie & Kid-Friendly Balance Physics
+        // 7. Pitch / Wheelie & Kid-Friendly Balance Physics
         var pitchDeg = bike.pitchDeg
         var pitchVel = bike.pitchVelocity
         var wobbleTimer = max(0f, bike.wobbleRecoveryTimer - dt)
@@ -169,7 +200,6 @@ class BikePhysicsEngine(
             else -> 0f
         }
 
-        // Acceleration naturally gives a slight nose lift; braking gives subtle front fork dive
         val accelPitchTorque = when {
             input.throttle && speedKmh in 6f..55f -> 26f
             input.brake && speedKmh > 12f -> {
@@ -179,7 +209,6 @@ class BikePhysicsEngine(
             else -> 0f
         }
 
-        // Restoring spring toward road slope (stronger in Easy Kids mode)
         val targetNeutralPitch = if (isGrounded) slopeDeg * 0.85f else 0f
         val restoringStrength = when {
             wobbleTimer > 0f -> 18f
@@ -195,7 +224,6 @@ class BikePhysicsEngine(
         pitchVel += pitchAccel * dt
         pitchDeg += pitchVel * dt
 
-        // Kid-safe bounds: if over-rotated in Pro mode, do a playful bouncy wobble recovery!
         val maxSafeWheelie = if (rideMode == RideMode.EASY_CRUISER) 42f else 66f
         val minSafeNose = if (rideMode == RideMode.EASY_CRUISER) -22f else -42f
 
@@ -216,7 +244,6 @@ class BikePhysicsEngine(
             pitchVel = max(pitchVel, 0f)
         }
 
-        // Reward wheelies when moving!
         if (pitchDeg > 16f && speedKmh > 14f && wobbleTimer <= 0f) {
             isWheelie = true
             wheelieDuration += dt
@@ -236,7 +263,7 @@ class BikePhysicsEngine(
             wheelieDuration = max(0f, wheelieDuration - dt * 2f)
         }
 
-        // 6. Road Obstacles (Speed Breakers, Rumble Strips, Road Patches)
+        // 8. Road Obstacles (Speed Breakers, Rumble Strips, Road Patches)
         val updatedObstacles = snapshot.obstacles.map { obs ->
             if (!obs.triggered && abs(newWorldX - obs.worldX) < obs.widthMeters * 0.55f && isGrounded) {
                 events += GameEvent.SpeedBreakerHit
@@ -245,7 +272,6 @@ class BikePhysicsEngine(
                         frontSusp = 0.95f
                         rearSusp = 0.85f
                         if (speedKmh > 42f) {
-                            // Fun mini-hop over speed breaker when going fast!
                             isGrounded = false
                             verticalVel = (speedKmh * 0.065f).coerceIn(2.6f, 5.4f)
                             pitchVel += 38f
@@ -273,14 +299,15 @@ class BikePhysicsEngine(
             }
         }.filter { it.worldX > newWorldX - CHUNK_CLEANUP_BEHIND_METERS }
 
-        // 7. Collectibles (Golden Stars, Irani Chai Boost, Hyderabad Trophies)
+        // 9. Collectibles (Golden Stars, Irani Chai Boost, Fuel Refills, Trophies)
         var chaiBoostTimer = max(0f, bike.chaiBoostTimer - dt)
         val updatedCollectibles = snapshot.collectibles.map { item ->
             if (!item.collected) {
                 val dx = abs(newWorldX - item.worldX)
+                val dLane = abs(newLanePos - item.lanePosition)
                 val itemWorldY = roadGenerator.elevationAt(item.worldX, environment) + item.altitudeOffset
                 val dy = abs((altitudeY + 0.95f) - itemWorldY)
-                if (dx < 2.2f && dy < 1.75f) {
+                if (dx < 2.6f && dLane < 0.56f && dy < 1.85f) {
                     events += GameEvent.CollectiblePicked(item.type)
                     when (item.type) {
                         CollectibleType.GOLD_STAR -> {
@@ -291,6 +318,7 @@ class BikePhysicsEngine(
                         }
                         CollectibleType.IRANI_CHAI -> {
                             chaiBoostTimer = 3.2f
+                            engineTempC = (engineTempC - 6f).coerceAtLeast(62f)
                             stats = stats.copy(
                                 chaiCups = stats.chaiCups + 1,
                                 totalScore = stats.totalScore + item.type.points
@@ -306,6 +334,12 @@ class BikePhysicsEngine(
                             banner = "Hyderabad Star Bonus! +50"
                             bannerTimer = 1.8f
                         }
+                        CollectibleType.FUEL_CAN -> {
+                            fuelLevel = (fuelLevel + 0.38f).coerceAtMost(1.0f)
+                            stats = stats.copy(totalScore = stats.totalScore + item.type.points)
+                            banner = "Petrol Tank Refilled!"
+                            bannerTimer = 1.7f
+                        }
                     }
                     item.copy(collected = true)
                 } else {
@@ -316,7 +350,7 @@ class BikePhysicsEngine(
             }
         }.filter { !it.collected && it.worldX > newWorldX - CHUNK_CLEANUP_BEHIND_METERS }
 
-        // 8. Horn Wave & Interactive Hyderabad Traffic
+        // 10. Horn Wave & Interactive Hyderabad Traffic
         var hornTimer = max(0f, bike.hornWaveTimer - dt)
         val hornTriggeredNow = input.hornPressed && hornTimer <= 0.1f
         if (hornTriggeredNow) {
@@ -326,7 +360,7 @@ class BikePhysicsEngine(
 
         val updatedTraffic = snapshot.traffic.map { vehicle ->
             val reactTimer = if (hornTriggeredNow &&
-                vehicle.worldX in (newWorldX - 4f)..(newWorldX + 48f)
+                vehicle.worldX in (newWorldX - 4f)..(newWorldX + 55f)
             ) {
                 2.0f
             } else {
@@ -343,7 +377,7 @@ class BikePhysicsEngine(
             )
         }.filter { it.worldX > newWorldX - CHUNK_CLEANUP_BEHIND_METERS }
 
-        // 9. Landmark Milestones
+        // 11. Landmark Milestones
         var nextMilestoneX = snapshot.nextMilestoneX
         if (newWorldX >= nextMilestoneX) {
             val milestoneIdx = (nextMilestoneX / 250f).toInt()
@@ -354,7 +388,7 @@ class BikePhysicsEngine(
             nextMilestoneX += 250f
         }
 
-        // 10. Endless Procedural Road Streaming
+        // 12. Endless Procedural Road Streaming
         var generatedUpTo = snapshot.generatedUpToX
         var nextEntityId = snapshot.nextEntityId
         var finalObstacles = updatedObstacles
@@ -376,7 +410,6 @@ class BikePhysicsEngine(
             nextEntityId = chunk.nextEntityId
         }
 
-        // 11. Update ride telemetry
         val topSpeed = max(stats.topSpeedKmh, speedKmh.toInt())
         stats = stats.copy(
             topSpeedKmh = topSpeed,
@@ -398,6 +431,10 @@ class BikePhysicsEngine(
             gear = newGear,
             pitchDeg = pitchDeg,
             pitchVelocity = pitchVel,
+            lanePosition = newLanePos,
+            leanAngleDeg = newLeanDeg,
+            fuelLevel = fuelLevel,
+            engineTempC = engineTempC,
             wheelRotationRad = newWheelRot,
             frontSuspension = frontSusp,
             rearSuspension = rearSusp,
@@ -429,7 +466,7 @@ class BikePhysicsEngine(
     }
 
     internal fun computeGear(speedKmh: Float, throttle: Boolean): Int {
-        if (speedKmh < 0.8f && !throttle) return 0 // Neutral
+        if (speedKmh < 0.8f && !throttle) return 0 // Neutral (N)
         return when {
             speedKmh < 22f -> 1
             speedKmh < 42f -> 2

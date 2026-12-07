@@ -13,7 +13,7 @@ enum class HyderabadEnvironment(
         title = "Charminar Old City",
         subtitle = "Laad Bazaar arches, Irani Chai & lively autos",
         landmarkLabel = "Charminar",
-        maxCruiseKmh = 78f,
+        maxCruiseKmh = 82f,
         hillAmplitude = 0.25f
     ),
     NECKLACE_ROAD(
@@ -21,7 +21,7 @@ enum class HyderabadEnvironment(
         title = "Necklace Road",
         subtitle = "Breezy Hussain Sagar Lake & Tank Bund views",
         landmarkLabel = "Hussain Sagar",
-        maxCruiseKmh = 92f,
+        maxCruiseKmh = 96f,
         hillAmplitude = 0.55f
     ),
     HITEC_CITY(
@@ -29,7 +29,7 @@ enum class HyderabadEnvironment(
         title = "HITEC Cable Bridge",
         subtitle = "Durgam Cheruvu Bridge, Cyber Towers & Metro",
         landmarkLabel = "Cable Bridge",
-        maxCruiseKmh = 102f,
+        maxCruiseKmh = 106f,
         hillAmplitude = 0.85f
     ),
     OUTER_RING_ROAD(
@@ -37,7 +37,7 @@ enum class HyderabadEnvironment(
         title = "Deccan Hills ORR",
         subtitle = "Rolling granite hills, gulmohar trees & jumps",
         landmarkLabel = "Deccan Hills",
-        maxCruiseKmh = 112f,
+        maxCruiseKmh = 118f,
         hillAmplitude = 1.45f
     );
 
@@ -151,6 +151,8 @@ data class ControlInput(
     val brake: Boolean = false,
     val leanBack: Boolean = false,
     val leanForward: Boolean = false,
+    val steerLeft: Boolean = false,
+    val steerRight: Boolean = false,
     val hornPressed: Boolean = false,
     val headlightOn: Boolean = false
 )
@@ -173,7 +175,8 @@ data class RoadObstacle(
 enum class CollectibleType(val points: Int) {
     GOLD_STAR(10),
     IRANI_CHAI(25),
-    HYD_TROPHY(50)
+    HYD_TROPHY(50),
+    FUEL_CAN(15)
 }
 
 data class Collectible(
@@ -181,6 +184,7 @@ data class Collectible(
     val worldX: Float,
     val altitudeOffset: Float,
     val type: CollectibleType,
+    val lanePosition: Float = 0f, // -0.68f = left lane, 0f = center, +0.68f = right lane
     val collected: Boolean = false
 )
 
@@ -196,8 +200,9 @@ data class TrafficEntity(
     val worldX: Float,
     val speedMps: Float,
     val type: TrafficType,
+    val lanePosition: Float = 0.55f, // -1.1..+1.1 across road & shoulders
     val honkReactionTimer: Float = 0f,
-    val depthLayer: Float = 0f // 0 = far shoulder, 1 = near lane background
+    val depthLayer: Float = 0f
 )
 
 data class BikeState(
@@ -206,9 +211,13 @@ data class BikeState(
     val verticalVelocity: Float = 0f,
     val speedMps: Float = 0f,
     val rpm: Float = 1250f,
-    val gear: Int = 0,
+    val gear: Int = 0, // 0 = Neutral (N), 1..5 = Gears
     val pitchDeg: Float = 0f,
     val pitchVelocity: Float = 0f,
+    val lanePosition: Float = 0f, // -1f (left) .. 0f (center) .. +1f (right)
+    val leanAngleDeg: Float = 0f, // Negative = lean left, Positive = lean right
+    val fuelLevel: Float = 0.92f, // 0f..1f (E..F)
+    val engineTempC: Float = 64f, // 55°C (Cold) .. 115°C (Hot)
     val wheelRotationRad: Float = 0f,
     val frontSuspension: Float = 0f,
     val rearSuspension: Float = 0f,
@@ -224,6 +233,15 @@ data class BikeState(
 ) {
     val speedKmh: Float
         get() = speedMps * 3.6f
+
+    val isNeutral: Boolean
+        get() = gear == 0
+
+    val isLowFuel: Boolean
+        get() = fuelLevel <= 0.22f
+
+    val isEngineHot: Boolean
+        get() = engineTempC >= 102f
 }
 
 data class RideStats(

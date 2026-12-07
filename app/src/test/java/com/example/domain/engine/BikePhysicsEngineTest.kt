@@ -185,4 +185,52 @@ class BikePhysicsEngineTest {
             next.traffic.first().honkReactionTimer > 0f
         )
     }
+
+    @Test
+    fun `bike starts in Neutral and consumes fuel while engine warms up under throttle`() {
+        var snapshot = engine.createInitialSnapshot(HyderabadEnvironment.NECKLACE_ROAD)
+        assertTrue("Bike should start in Neutral", snapshot.bike.isNeutral)
+        assertEquals(0, snapshot.bike.gear)
+        val initialFuel = snapshot.bike.fuelLevel
+        val initialTemp = snapshot.bike.engineTempC
+
+        repeat(150) {
+            snapshot = engine.step(
+                snapshot,
+                ControlInput(throttle = true),
+                HyderabadEnvironment.NECKLACE_ROAD,
+                RideMode.EASY_CRUISER,
+                0.016f
+            ).first
+        }
+
+        assertTrue("Bike should leave Neutral when riding", !snapshot.bike.isNeutral)
+        assertTrue("Fuel should decrease under throttle", snapshot.bike.fuelLevel < initialFuel)
+        assertTrue("Engine temperature should warm up under throttle", snapshot.bike.engineTempC > initialTemp)
+    }
+
+    @Test
+    fun `collecting fuel can refills petrol tank and POV steering changes lane and lean`() {
+        var snapshot = engine.createInitialSnapshot(HyderabadEnvironment.HITEC_CITY)
+        snapshot = snapshot.copy(
+            bike = snapshot.bike.copy(fuelLevel = 0.45f),
+            collectibles = listOf(
+                Collectible(id = 77, worldX = 2.0f, altitudeOffset = 1.0f, type = CollectibleType.FUEL_CAN, lanePosition = 0f)
+            )
+        )
+
+        repeat(40) {
+            snapshot = engine.step(
+                snapshot,
+                ControlInput(throttle = true, steerRight = true),
+                HyderabadEnvironment.HITEC_CITY,
+                RideMode.EASY_CRUISER,
+                0.016f
+            ).first
+        }
+
+        assertTrue("Fuel should refill after picking up fuel can", snapshot.bike.fuelLevel > 0.70f)
+        assertTrue("Steering right should shift lane positive", snapshot.bike.lanePosition > 0.1f)
+        assertTrue("Steering right should bank lean angle positive", snapshot.bike.leanAngleDeg > 2f)
+    }
 }

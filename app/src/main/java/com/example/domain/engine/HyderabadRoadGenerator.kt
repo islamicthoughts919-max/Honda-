@@ -13,7 +13,7 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 /**
- * Deterministic road elevation and Hyderabad street-life chunk generator.
+ * Deterministic road elevation, curvature, and Hyderabad street-life chunk generator.
  * Produces repeatable, kid-friendly Indian road features tailored to each Hyderabad locale.
  */
 class HyderabadRoadGenerator {
@@ -33,24 +33,28 @@ class HyderabadRoadGenerator {
         val x = worldX - 12f
         val amp = environment.hillAmplitude
         return when (environment) {
-            HyderabadEnvironment.CHARMINAR_OLD_CITY -> {
-                // Mostly flat bustling Old City road with subtle historic slope
+            HyderabadEnvironment.CHARMINAR_OLD_CITY ->
                 (sin(x * 0.025f) * 0.6f + sin(x * 0.06f) * 0.25f) * amp
-            }
-            HyderabadEnvironment.NECKLACE_ROAD -> {
-                // Gentle lakeside boulevard curves and rolling promenade
+            HyderabadEnvironment.NECKLACE_ROAD ->
                 (sin(x * 0.022f) * 0.85f + cos(x * 0.048f) * 0.35f) * amp
-            }
-            HyderabadEnvironment.HITEC_CITY -> {
-                // Iconic Cable Bridge arch + modern flyover spans
-                val bridgeSpan = sin(x * 0.018f) * 1.1f
-                val smoothWave = sin(x * 0.042f) * 0.35f
-                (bridgeSpan + smoothWave) * amp
-            }
-            HyderabadEnvironment.OUTER_RING_ROAD -> {
-                // Playful Deccan granite rolling hills great for kid-safe air time
+            HyderabadEnvironment.HITEC_CITY ->
+                (sin(x * 0.018f) * 1.1f + sin(x * 0.042f) * 0.35f) * amp
+            HyderabadEnvironment.OUTER_RING_ROAD ->
                 (sin(x * 0.028f) * 1.0f + sin(x * 0.055f) * 0.55f + cos(x * 0.014f) * 0.45f) * amp
-            }
+        }
+    }
+
+    /**
+     * Returns smooth road horizontal curvature (-1..+1) at [worldX] for Driving POV perspective bends.
+     */
+    fun curveAt(worldX: Float, environment: HyderabadEnvironment): Float {
+        if (worldX <= 16f) return 0f
+        val x = worldX - 16f
+        return when (environment) {
+            HyderabadEnvironment.CHARMINAR_OLD_CITY -> sin(x * 0.011f) * 0.38f
+            HyderabadEnvironment.NECKLACE_ROAD -> sin(x * 0.013f) * 0.72f + cos(x * 0.006f) * 0.22f
+            HyderabadEnvironment.HITEC_CITY -> sin(x * 0.009f) * 0.52f
+            HyderabadEnvironment.OUTER_RING_ROAD -> sin(x * 0.010f) * 0.64f + cos(x * 0.019f) * 0.25f
         }
     }
 
@@ -66,7 +70,8 @@ class HyderabadRoadGenerator {
     }
 
     /**
-     * Generates Indian road obstacles, collectibles, and Hyderabad traffic between [fromX] and [toX].
+     * Generates Indian road obstacles, collectibles (stars, Irani chai, fuel cans),
+     * and multi-lane Hyderabad traffic between [fromX] and [toX].
      */
     fun generateChunk(
         fromX: Float,
@@ -81,12 +86,12 @@ class HyderabadRoadGenerator {
 
         val startSegment = (fromX / 45f).toInt().coerceAtLeast(1)
         val endSegment = (toX / 45f).toInt()
+        val lanes = listOf(-0.58f, 0f, 0.58f)
 
         for (seg in startSegment..endSegment) {
             val baseX = seg * 45f
             if (baseX < fromX || baseX >= toX) continue
 
-            // Place authentic Indian road obstacle every segment or alternate segments
             val obstacleType = when {
                 environment == HyderabadEnvironment.CHARMINAR_OLD_CITY && seg % 2 == 0 ->
                     RoadObstacleType.SPEED_BREAKER
@@ -112,34 +117,35 @@ class HyderabadRoadGenerator {
                 type = obstacleType
             )
 
-            // Arc of golden stars rewarding smooth jumps or cruising
+            // Line of 3 golden stars along a smooth steering lane
+            val starLane = lanes[seg % lanes.size]
             val starStartX = obstacleX - 2f
             for (s in 0 until 3) {
                 val arcHeight = if (s == 1) 1.35f else 0.9f
                 collectibles += Collectible(
                     id = id++,
-                    worldX = starStartX + s * 4.2f,
+                    worldX = starStartX + s * 4.5f,
                     altitudeOffset = arcHeight,
-                    type = CollectibleType.GOLD_STAR
+                    type = CollectibleType.GOLD_STAR,
+                    lanePosition = starLane
                 )
             }
 
-            // Irani Chai cup or Hyderabad Trophy every 2nd segment
-            if (seg % 2 == 0) {
-                val rewardType = if (seg % 6 == 0) {
-                    CollectibleType.HYD_TROPHY
-                } else {
-                    CollectibleType.IRANI_CHAI
-                }
-                collectibles += Collectible(
-                    id = id++,
-                    worldX = baseX + 34f,
-                    altitudeOffset = 1.05f,
-                    type = rewardType
-                )
+            // Fuel can every 3rd segment, Irani Chai or Trophy on other segments
+            val bonusType = when {
+                seg % 3 == 0 -> CollectibleType.FUEL_CAN
+                seg % 6 == 2 -> CollectibleType.HYD_TROPHY
+                else -> CollectibleType.IRANI_CHAI
             }
+            collectibles += Collectible(
+                id = id++,
+                worldX = baseX + 34f,
+                altitudeOffset = 1.0f,
+                type = bonusType,
+                lanePosition = lanes[(seg + 1) % lanes.size]
+            )
 
-            // Authentic Hyderabad traffic & street life in background lane
+            // Authentic Hyderabad traffic & roadside landmarks across lanes & shoulders
             val trafficType = when (environment) {
                 HyderabadEnvironment.CHARMINAR_OLD_CITY -> when (seg % 4) {
                     0 -> TrafficType.AUTO_RICKSHAW
@@ -165,10 +171,17 @@ class HyderabadRoadGenerator {
             }
 
             val trafficSpeed = when (trafficType) {
-                TrafficType.AUTO_RICKSHAW -> 7.5f + (seg % 3) * 1.2f
-                TrafficType.TSRTC_BUS -> 9.2f
+                TrafficType.AUTO_RICKSHAW -> 8.0f + (seg % 3) * 1.2f
+                TrafficType.TSRTC_BUS -> 9.6f
                 TrafficType.ROADSIDE_COW -> 0f
                 TrafficType.CHAI_STALL -> 0f
+            }
+
+            val trafficLane = when (trafficType) {
+                TrafficType.ROADSIDE_COW -> if (seg % 2 == 0) -1.25f else 1.25f
+                TrafficType.CHAI_STALL -> if (seg % 2 == 0) 1.38f else -1.38f
+                TrafficType.AUTO_RICKSHAW -> if (seg % 2 == 0) -0.54f else 0.54f
+                TrafficType.TSRTC_BUS -> if (seg % 2 == 0) 0.56f else -0.56f
             }
 
             traffic += TrafficEntity(
@@ -176,6 +189,7 @@ class HyderabadRoadGenerator {
                 worldX = baseX + 26f,
                 speedMps = trafficSpeed,
                 type = trafficType,
+                lanePosition = trafficLane,
                 depthLayer = if (trafficType == TrafficType.CHAI_STALL || trafficType == TrafficType.ROADSIDE_COW) 0f else 1f
             )
         }

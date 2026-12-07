@@ -6,7 +6,6 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -28,8 +27,8 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.RotateLeft
-import androidx.compose.material.icons.automirrored.filled.RotateRight
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.automirrored.filled.VolumeOff
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.Campaign
@@ -38,6 +37,7 @@ import androidx.compose.material.icons.filled.Flag
 import androidx.compose.material.icons.filled.Highlight
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.Place
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Speed
@@ -60,12 +60,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
@@ -96,7 +92,8 @@ import com.example.ui.theme.UnicornImperialRed
 import java.util.Locale
 
 /**
- * Top Honda Unicorn 3-pod inspired instrument console + score pills & quick actions.
+ * Compact Top HUD Bar keeping the Driving POV sky and horizon completely clear while showing
+ * Hyderabad Route, Stars, Distance, Headlight, Sound, and Pause controls.
  */
 @Composable
 fun ConsoleHudBar(
@@ -118,222 +115,126 @@ fun ConsoleHudBar(
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.Top
     ) {
-        // Left: Authentic Unicorn Speedometer + RPM Arc + Gear Cluster
-        Surface(
-            color = DeccanNightSurface.copy(alpha = 0.86f),
-            shape = RoundedCornerShape(22.dp),
-            border = BorderStroke(1.5.dp, Color(0xFF4251A8))
-        ) {
-            Row(
-                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
+        // Left: Hyderabad Route & Stars/Score Pill
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Surface(
+                color = DeccanNightSurface.copy(alpha = 0.84f),
+                shape = RoundedCornerShape(18.dp),
+                border = BorderStroke(1.5.dp, CharminarGold.copy(alpha = 0.7f))
             ) {
-                // Circular RPM Tachometer + Gear readout
-                Box(
-                    modifier = Modifier.size(56.dp),
-                    contentAlignment = Alignment.Center
+                Row(
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    val rpmFraction = ((bike.rpm - 1200f) / 7200f).coerceIn(0f, 1f)
-                    Canvas(modifier = Modifier.matchParentSize()) {
-                        val stroke = Stroke(width = 6.dp.toPx(), cap = StrokeCap.Round)
-                        val inset = 4.dp.toPx()
-                        val arcSize = Size(size.width - inset * 2, size.height - inset * 2)
-                        drawArc(
-                            color = Color(0xFF283163),
-                            startAngle = 140f,
-                            sweepAngle = 260f,
-                            useCenter = false,
-                            topLeft = Offset(inset, inset),
-                            size = arcSize,
-                            style = stroke
-                        )
-                        val rpmColor = when {
-                            rpmFraction > 0.82f -> UnicornImperialRed
-                            rpmFraction > 0.55f -> CharminarGold
-                            else -> ControlGasGreen
-                        }
-                        drawArc(
-                            color = rpmColor,
-                            startAngle = 140f,
-                            sweepAngle = 260f * rpmFraction,
-                            useCenter = false,
-                            topLeft = Offset(inset, inset),
-                            size = arcSize,
-                            style = stroke
-                        )
-                    }
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(
-                            text = if (bike.gear == 0) "N" else "${bike.gear}",
-                            style = MaterialTheme.typography.titleMedium.copy(
-                                fontFamily = JetBrainsMonoFontFamily,
-                                fontWeight = FontWeight.ExtraBold,
-                                color = if (bike.gear == 0) ControlGasGreen else CharminarGold
-                            )
-                        )
-                        Text(
-                            text = stringResource(R.string.hud_gear),
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                fontSize = 8.sp,
-                                color = Color(0xFFAAB4E6)
-                            )
-                        )
-                    }
-                }
-
-                // Speed & Route Label
-                Column {
-                    Row(verticalAlignment = Alignment.Bottom) {
-                        Text(
-                            text = String.format(Locale.US, "%02d", bike.speedKmh.toInt()),
-                            style = MaterialTheme.typography.headlineLarge.copy(
-                                fontFamily = JetBrainsMonoFontFamily,
-                                color = Color.White,
-                                fontSize = 28.sp
-                            ),
-                            modifier = Modifier.testTag("hud_speed_value")
-                        )
-                        Spacer(Modifier.width(4.dp))
-                        Text(
-                            text = stringResource(R.string.hud_kmh),
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                color = HussainSagarTeal,
-                                fontWeight = FontWeight.Bold
-                            ),
-                            modifier = Modifier.padding(bottom = 4.dp)
-                        )
-                    }
+                    Icon(
+                        imageVector = Icons.Default.Place,
+                        contentDescription = null,
+                        tint = HussainSagarTeal,
+                        modifier = Modifier.size(16.dp)
+                    )
                     Text(
                         text = environment.landmarkLabel,
-                        style = MaterialTheme.typography.labelSmall.copy(
-                            color = Color(0xFFD6DCFF)
-                        )
+                        style = MaterialTheme.typography.titleSmall.copy(color = Color.White)
+                    )
+                    Icon(
+                        imageVector = Icons.Default.Star,
+                        contentDescription = null,
+                        tint = CharminarGold,
+                        modifier = Modifier.size(17.dp)
+                    )
+                    Text(
+                        text = "${stats.stars}",
+                        style = MaterialTheme.typography.labelLarge.copy(
+                            fontFamily = JetBrainsMonoFontFamily,
+                            color = CharminarGold
+                        ),
+                        modifier = Modifier.testTag("hud_stars_count")
+                    )
+                }
+            }
+
+            // Live Boost / Status Pill
+            AnimatedVisibility(
+                visible = bike.chaiBoostTimer > 0f || bike.isLowFuel,
+                enter = fadeIn() + scaleIn(),
+                exit = fadeOut() + scaleOut()
+            ) {
+                val isBoost = bike.chaiBoostTimer > 0f
+                Surface(
+                    color = if (isBoost) Color(0xFFFF6D00) else ControlBrakeRed,
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Text(
+                        text = if (isBoost) "IRANI CHAI TURBO!" else "GRAB RED FUEL CAN!",
+                        style = MaterialTheme.typography.labelLarge.copy(
+                            color = Color.White,
+                            fontSize = 11.sp
+                        ),
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                     )
                 }
             }
         }
 
-        // Right: Stars, Distance & Quick Utility Icons
-        Column(
-            horizontalAlignment = Alignment.End,
-            verticalArrangement = Arrangement.spacedBy(6.dp)
+        // Right: Headlight, Sound & Pause Quick Actions
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalAlignment = Alignment.CenterVertically
+            Surface(
+                color = if (headlightOn) ControlHeadlightCyan.copy(alpha = 0.25f) else DeccanNightSurface.copy(alpha = 0.84f),
+                shape = CircleShape,
+                border = BorderStroke(1.5.dp, if (headlightOn) ControlHeadlightCyan else Color(0xFF4251A8))
             ) {
-                // Star & Score Pill
-                Surface(
-                    color = DeccanNightSurface.copy(alpha = 0.86f),
-                    shape = RoundedCornerShape(18.dp),
-                    border = BorderStroke(1.5.dp, CharminarGold.copy(alpha = 0.7f))
+                IconButton(
+                    onClick = onToggleHeadlight,
+                    modifier = Modifier
+                        .size(48.dp)
+                        .testTag("hud_headlight_button")
                 ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(5.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Star,
-                            contentDescription = null,
-                            tint = CharminarGold,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Text(
-                            text = "${stats.stars}",
-                            style = MaterialTheme.typography.labelLarge.copy(
-                                fontFamily = JetBrainsMonoFontFamily,
-                                color = CharminarGold
-                            ),
-                            modifier = Modifier.testTag("hud_stars_count")
-                        )
-                        Spacer(Modifier.width(4.dp))
-                        Text(
-                            text = String.format(Locale.US, "%.2f km", stats.distanceKm),
-                            style = MaterialTheme.typography.labelMedium.copy(color = Color.White)
-                        )
-                    }
-                }
-
-                // Headlight Toggle Button
-                Surface(
-                    color = if (headlightOn) ControlHeadlightCyan.copy(alpha = 0.25f) else DeccanNightSurface.copy(alpha = 0.84f),
-                    shape = CircleShape,
-                    border = BorderStroke(1.5.dp, if (headlightOn) ControlHeadlightCyan else Color(0xFF4251A8))
-                ) {
-                    IconButton(
-                        onClick = onToggleHeadlight,
-                        modifier = Modifier
-                            .size(48.dp)
-                            .testTag("hud_headlight_button")
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Highlight,
-                            contentDescription = stringResource(R.string.cd_headlight_toggle),
-                            tint = if (headlightOn) ControlHeadlightCyan else Color.White
-                        )
-                    }
-                }
-
-                // Sound Toggle Button
-                Surface(
-                    color = DeccanNightSurface.copy(alpha = 0.84f),
-                    shape = CircleShape,
-                    border = BorderStroke(1.5.dp, Color(0xFF4251A8))
-                ) {
-                    IconButton(
-                        onClick = onToggleSound,
-                        modifier = Modifier
-                            .size(48.dp)
-                            .testTag("hud_sound_button")
-                    ) {
-                        Icon(
-                            imageVector = if (soundEnabled) Icons.AutoMirrored.Filled.VolumeUp else Icons.AutoMirrored.Filled.VolumeOff,
-                            contentDescription = stringResource(R.string.cd_sound_toggle),
-                            tint = if (soundEnabled) CharminarGold else Color(0xFF94A3B8)
-                        )
-                    }
-                }
-
-                // Pause Button
-                Surface(
-                    color = UnicornImperialRed,
-                    shape = CircleShape,
-                    border = BorderStroke(1.5.dp, Color.White.copy(alpha = 0.5f))
-                ) {
-                    IconButton(
-                        onClick = onPauseClick,
-                        modifier = Modifier
-                            .size(48.dp)
-                            .testTag("hud_pause_button")
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Pause,
-                            contentDescription = stringResource(R.string.cd_pause_game),
-                            tint = Color.White
-                        )
-                    }
+                    Icon(
+                        imageVector = Icons.Default.Highlight,
+                        contentDescription = stringResource(R.string.cd_headlight_toggle),
+                        tint = if (headlightOn) ControlHeadlightCyan else Color.White
+                    )
                 }
             }
 
-            // Live Status Pill (Wheelie / Chai Boost)
-            AnimatedVisibility(
-                visible = bike.isWheelieActive || bike.chaiBoostTimer > 0f,
-                enter = fadeIn() + scaleIn(),
-                exit = fadeOut() + scaleOut()
+            Surface(
+                color = DeccanNightSurface.copy(alpha = 0.84f),
+                shape = CircleShape,
+                border = BorderStroke(1.5.dp, Color(0xFF4251A8))
             ) {
-                Surface(
-                    color = if (bike.chaiBoostTimer > 0f) Color(0xFFFF6D00) else CharminarGold,
-                    shape = RoundedCornerShape(14.dp)
+                IconButton(
+                    onClick = onToggleSound,
+                    modifier = Modifier
+                        .size(48.dp)
+                        .testTag("hud_sound_button")
                 ) {
-                    Text(
-                        text = if (bike.chaiBoostTimer > 0f) "IRANI CHAI TURBO!" else "WHEELIE BONUS!",
-                        style = MaterialTheme.typography.labelLarge.copy(
-                            color = Color(0xFF1A1200),
-                            fontSize = 12.sp
-                        ),
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                    Icon(
+                        imageVector = if (soundEnabled) Icons.AutoMirrored.Filled.VolumeUp else Icons.AutoMirrored.Filled.VolumeOff,
+                        contentDescription = stringResource(R.string.cd_sound_toggle),
+                        tint = if (soundEnabled) CharminarGold else Color(0xFF94A3B8)
+                    )
+                }
+            }
+
+            Surface(
+                color = UnicornImperialRed,
+                shape = CircleShape,
+                border = BorderStroke(1.5.dp, Color.White.copy(alpha = 0.5f))
+            ) {
+                IconButton(
+                    onClick = onPauseClick,
+                    modifier = Modifier
+                        .size(48.dp)
+                        .testTag("hud_pause_button")
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Pause,
+                        contentDescription = stringResource(R.string.cd_pause_game),
+                        tint = Color.White
                     )
                 }
             }
@@ -373,8 +274,8 @@ fun LandmarkBanner(
 }
 
 /**
- * Kid-friendly multi-touch console arcade controls:
- * Left: WHEELIE & LEAN balance pads
+ * Kid-friendly multi-touch Driving POV console controls:
+ * Left: LEFT & RIGHT lane steering/balance pads
  * Center: HORN ("PEEP-PEEP!")
  * Right: BRAKE & GAS throttle pads
  */
@@ -382,8 +283,8 @@ fun LandmarkBanner(
 fun TouchControlsOverlay(
     onThrottleChanged: (Boolean) -> Unit,
     onBrakeChanged: (Boolean) -> Unit,
-    onLeanBackChanged: (Boolean) -> Unit,
-    onLeanForwardChanged: (Boolean) -> Unit,
+    onSteerLeftChanged: (Boolean) -> Unit,
+    onSteerRightChanged: (Boolean) -> Unit,
     onHornPress: (Boolean) -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -391,30 +292,30 @@ fun TouchControlsOverlay(
         modifier = modifier
             .fillMaxWidth()
             .navigationBarsPadding()
-            .padding(horizontal = 14.dp, vertical = 14.dp),
+            .padding(horizontal = 12.dp, vertical = 12.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.Bottom
     ) {
-        // Left Cluster: Balance & Wheelie
+        // Left Cluster: Steer Left & Right
         Row(
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.Bottom
         ) {
             HoldArcadePad(
-                label = stringResource(R.string.control_wheelie),
-                icon = Icons.AutoMirrored.Filled.RotateLeft,
-                topColor = ControlWheelieAmber,
-                bottomColor = ControlWheelieAmberDark,
-                testTag = "control_wheelie_button",
-                onPressedChange = onLeanBackChanged
-            )
-            HoldArcadePad(
-                label = stringResource(R.string.control_balance),
-                icon = Icons.AutoMirrored.Filled.RotateRight,
+                label = stringResource(R.string.control_left),
+                icon = Icons.AutoMirrored.Filled.ArrowBack,
                 topColor = ControlBalanceBlue,
                 bottomColor = ControlBalanceBlueDark,
-                testTag = "control_lean_button",
-                onPressedChange = onLeanForwardChanged
+                testTag = "control_left_button",
+                onPressedChange = onSteerLeftChanged
+            )
+            HoldArcadePad(
+                label = stringResource(R.string.control_right),
+                icon = Icons.AutoMirrored.Filled.ArrowForward,
+                topColor = ControlWheelieAmber,
+                bottomColor = ControlWheelieAmberDark,
+                testTag = "control_right_button",
+                onPressedChange = onSteerRightChanged
             )
         }
 
@@ -432,7 +333,7 @@ fun TouchControlsOverlay(
 
         // Right Cluster: Brake & Gas
         Row(
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.Bottom
         ) {
             HoldArcadePad(
@@ -470,17 +371,17 @@ private fun HoldArcadePad(
 ) {
     var pressed by remember { mutableStateOf(false) }
     val widthDp = when {
-        compact -> 68.dp
-        wide -> 90.dp
-        else -> 76.dp
+        compact -> 64.dp
+        wide -> 84.dp
+        else -> 72.dp
     }
-    val heightDp = if (compact) 68.dp else 78.dp
+    val heightDp = if (compact) 64.dp else 74.dp
 
     Box(
         modifier = Modifier
             .size(width = widthDp, height = heightDp)
             .scale(if (pressed) 0.93f else 1f)
-            .clip(RoundedCornerShape(22.dp))
+            .clip(RoundedCornerShape(20.dp))
             .background(
                 Brush.verticalGradient(
                     colors = if (pressed) listOf(bottomColor, topColor) else listOf(topColor, bottomColor)
@@ -489,7 +390,7 @@ private fun HoldArcadePad(
             .border(
                 width = 2.5.dp,
                 color = Color.White.copy(alpha = if (pressed) 0.95f else 0.55f),
-                shape = RoundedCornerShape(22.dp)
+                shape = RoundedCornerShape(20.dp)
             )
             .testTag(testTag)
             .pointerInput(Unit) {
@@ -512,14 +413,14 @@ private fun HoldArcadePad(
                 imageVector = icon,
                 contentDescription = label,
                 tint = contentColor,
-                modifier = Modifier.size(if (compact) 26.dp else 30.dp)
+                modifier = Modifier.size(if (compact) 24.dp else 28.dp)
             )
             Spacer(Modifier.height(2.dp))
             Text(
                 text = label,
                 style = MaterialTheme.typography.labelLarge.copy(
                     color = contentColor,
-                    fontSize = if (compact) 11.sp else 12.sp
+                    fontSize = if (compact) 10.sp else 11.sp
                 ),
                 maxLines = 1
             )
@@ -579,7 +480,6 @@ fun PauseAndSummaryDialog(
                     textAlign = TextAlign.Center
                 )
 
-                // Scorecard grid
                 Surface(
                     color = Color(0xFF1D2660),
                     shape = RoundedCornerShape(18.dp),

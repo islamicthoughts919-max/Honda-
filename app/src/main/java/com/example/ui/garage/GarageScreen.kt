@@ -180,7 +180,7 @@ fun GarageScreen(
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(215.dp)
+                                .height(260.dp)
                                 .clip(RoundedCornerShape(22.dp))
                                 .background(
                                     Brush.radialGradient(
@@ -198,8 +198,8 @@ fun GarageScreen(
                                     brush = Brush.horizontalGradient(
                                         listOf(Color(0x4438E8FF), Color(0x9938E8FF), Color(0x4438E8FF))
                                     ),
-                                    topLeft = Offset(size.width * 0.14f, size.height * 0.72f),
-                                    size = Size(size.width * 0.72f, size.height * 0.18f)
+                                    topLeft = Offset(size.width * 0.08f, size.height * 0.74f),
+                                    size = Size(size.width * 0.84f, size.height * 0.18f)
                                 )
 
                                 val idleVibration = if (revving) sin(elapsed * 42f) * 2.4f else sin(elapsed * 8f) * 0.6f
@@ -215,9 +215,9 @@ fun GarageScreen(
                                     exhaustPuff = if (revving) 0.95f else 0.2f
                                 )
                                 drawUnicornBike(
-                                    anchorX = size.width * 0.48f,
-                                    groundY = size.height * 0.80f + idleVibration,
-                                    scale = (size.height / 195f).coerceIn(0.85f, 1.35f),
+                                    anchorX = size.width * 0.46f,
+                                    groundY = size.height * 0.84f + idleVibration,
+                                    scale = (size.height / 145f).coerceIn(1.15f, 1.85f),
                                     bike = previewBike,
                                     bikeColor = prefs.bikeColor,
                                     helmetStyle = prefs.helmetStyle,
