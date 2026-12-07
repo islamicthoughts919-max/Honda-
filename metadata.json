@@ -1,0 +1,6 @@
+{
+  "name": "Unicorn Ride",
+  "description": "Kid-friendly Honda Unicorn motorcycle simulator set on colorful Hyderabad roads with realistic procedural engine sounds, console-style graphics, and simple touch controls.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
