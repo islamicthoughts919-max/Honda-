@@ -54,7 +54,7 @@ object HyderabadPovRenderer {
         // Dynamic horizon shifts slightly with wheelie/pitch & suspension bounce
         val pitchShiftPx = bike.pitchDeg * (h * 0.0038f) - bike.altitudeY * 14f
         val suspBouncePx = (bike.frontSuspension * 0.6f + bike.rearSuspension * 0.4f) * 14f
-        val horizonY = (h * if (isPortrait) 0.41f else 0.44f + pitchShiftPx / h).coerceIn(h * 0.28f, h * 0.56f) + suspBouncePx
+        val horizonY = (h * (if (isPortrait) 0.33f else 0.32f) + pitchShiftPx).coerceIn(h * 0.22f, h * 0.48f) + suspBouncePx
         val roadBottomY = h + 30f
 
         // Slight banking camera roll when leaning into corners!
